@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+
+{% block title %}Create Vinted Post - Vinted AutoPost{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <div class="bg-white shadow rounded-lg p-6">
+        <h2 class="text-2xl font-bold text-gray-900 mb-6">Create New Vinted Post</h2>
+        
+        <form id="createPostForm" enctype="multipart/form-data" class="space-y-6">
+            <!-- Description Input -->
+            <div>
+                <label for="short_description" class="block text-sm font-medium text-gray-700 mb-2">
+                    Brief Description
+                </label>
+                <textarea
+                    id="short_description"
+                    name="short_description"
+                    rows="3"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Describe your item briefly (e.g., 'Blue Nike sneakers, size 42, good condition')"
+                    required
+                ></textarea>
+                <p class="mt-1 text-sm text-gray-500">
+                    Provide a brief description of your item. This will help the AI generate a better Vinted description.
+                </p>
+            </div>
+
+            <!-- Image Upload -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                    Product Images
+                </label>
+                <div
+                    id="dropZone"
+                    class="drop-zone border-2 border-dashed border-gray-300 rounded-lg p-6 text-center cursor-pointer hover:border-gray-400 transition-colors"
+                >
+                    <div class="space-y-2">
+                        <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <div class="text-gray-600">
+                            <span class="font-medium">Click to upload</span> or drag and drop
+                        </div>
+                        <p class="text-xs text-gray-500">PNG, JPG, WEBP up to 10MB each (max 10 images)</p>
+                    </div>
+                    <input
+                        id="fileInput"
+                        type="file"
+                        name="files"
+                        multiple
+                        accept="image/*"
+                        class="hidden"
+                    />
+                </div>
+                
+                <!-- Image Previews -->
+                <div id="imagePreviews" class="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="flex justify-end">
+                <button
+                    type="submit"
+                    id="submitBtn"
+                    class="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors"
+                >
+                    Create Post
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- AI Generation Section (hidden initially) -->
+    <div id="aiSection" class="mt-8 bg-white shadow rounded-lg p-6 hidden">
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">Generate AI Description</h3>
+        
+        <div class="space-y-4">
+            <!-- AI Provider Selection -->
+            <div>
+                <label for="aiProvider" class="block text-sm font-medium text-gray-700 mb-2">
+                    AI Provider
+                </label>
+                <select
+                    id="aiProvider"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                    <option value="">Select AI Provider</option>
+                </select>
+            </div>
+
+            <!-- Custom Prompt -->
+            <div>
+                <label for="customPrompt" class="block text-sm font-medium text-gray-700 mb-2">
+                    Custom Instructions (Optional)
+                </label>
+                <textarea
+                    id="customPrompt"
+                    rows="3"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Add any specific instructions for the AI (e.g., 'Emphasize the vintage aspect', 'Include shipping information')"
+                ></textarea>
+            </div>
+
+            <!-- Generate Button -->
+            <div class="flex justify-end">
+                <button
+                    id="generateBtn"
+                    class="bg-green-600 text-white px-6 py-2 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-colors"
+                >
+                    Generate Description
+                </button>
+            </div>
+        </div>
+
+        <!-- Generated Description Display -->
+        <div id="generatedDescription" class="mt-6 hidden">
+            <h4 class="text-md font-medium text-gray-900 mb-2">Generated Description</h4>
+            <div class="bg-gray-50 border border-gray-200 rounded-md p-4">
+                <p id="descriptionText" class="text-gray-700 whitespace-pre-wrap"></p>
+            </div>
+            <div class="mt-4 flex justify-end space-x-3">
+                <button
+                    id="copyBtn"
+                    class="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-colors"
+                >
+                    Copy to Clipboard
+                </button>
+                <button
+                    id="regenerateBtn"
+                    class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors"
+                >
+                    Regenerate
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentPostId = null;
+let uploadedFiles = [];
+
+// File upload handling
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const imagePreviews = document.getElementById('imagePreviews');
+
+dropZone.addEventListener('click', () => fileInput.click());
+
+dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+});
+
+dropZone.addEventListener('dragleave', () => {
+    dropZone.classList.remove('dragover');
+});
+
+dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const files = Array.from(e.dataTransfer.files);
+    handleFiles(files);
+});
+
+fileInput.addEventListener('change', (e) => {
+    const files = Array.from(e.target.files);
+    handleFiles(files);
+});
+
+function handleFiles(files) {
+    const imageFiles = files.filter(file => file.type.startsWith('image/'));
+    
+    if (imageFiles.length === 0) {
+        showNotification('Please select image files only', 'error');
+        return;
+    }
+    
+    if (uploadedFiles.length + imageFiles.length > 10) {
+        showNotification('Maximum 10 images allowed', 'error');
+        return;
+    }
+    
+    imageFiles.forEach(file => {
+        if (file.size > 10 * 1024 * 1024) { // 10MB
+            showNotification(`File ${file.name} is too large. Maximum size is 10MB.`, 'error');
+            return;
+        }
+        
+        uploadedFiles.push(file);
+        createImagePreview(file);
+    });
+}
+
+function createImagePreview(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const preview = document.createElement('div');
+        preview.className = 'relative group';
+        preview.innerHTML = `
+            <img src="${e.target.result}" alt="${file.name}" class="image-preview rounded-lg shadow-sm">
+            <button type="button" class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs hover:bg-red-600 transition-colors opacity-0 group-hover:opacity-100">
+                ×
+            </button>
+        `;
+        
+        const removeBtn = preview.querySelector('button');
+        removeBtn.addEventListener('click', () => {
+            uploadedFiles = uploadedFiles.filter(f => f !== file);
+            preview.remove();
+        });
+        
+        imagePreviews.appendChild(preview);
+    };
+    reader.readAsDataURL(file);
+}
+
+// Form submission
+document.getElementById('createPostForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    if (uploadedFiles.length === 0) {
+        showNotification('Please upload at least one image', 'error');
+        return;
+    }
+    
+    const submitBtn = document.getElementById('submitBtn');
+    const originalText = submitBtn.innerHTML;
+    showLoading(submitBtn);
+    
+    const formData = new FormData();
+    formData.append('short_description', document.getElementById('short_description').value);
+    
+    uploadedFiles.forEach(file => {
+        formData.append('files', file);
+    });
+    
+    try {
+        const response = await fetch('/api/v1/vinted-posts/', {
+            method: 'POST',
+            body: formData
+        });
+        
+        if (response.ok) {
+            const result = await response.json();
+            currentPostId = result.id;
+            showNotification('Post created successfully!', 'success');
+            
+            // Show AI section
+            document.getElementById('aiSection').classList.remove('hidden');
+            
+            // Load available AI providers
+            await loadAIProviders();
+            
+        } else {
+            const error = await response.json();
+            showNotification(error.detail || 'Failed to create post', 'error');
+        }
+    } catch (error) {
+        showNotification('An error occurred while creating the post', 'error');
+    } finally {
+        hideLoading(submitBtn, originalText);
+    }
+});
+
+// AI Generation
+async function loadAIProviders() {
+    try {
+        const response = await fetch('/api/v1/vinted-posts/providers');
+        const providers = await response.json();
+        
+        const select = document.getElementById('aiProvider');
+        select.innerHTML = '<option value="">Select AI Provider</option>';
+        
+        providers.forEach(provider => {
+            const option = document.createElement('option');
+            option.value = provider;
+            option.textContent = provider.charAt(0).toUpperCase() + provider.slice(1);
+            select.appendChild(option);
+        });
+    } catch (error) {
+        showNotification('Failed to load AI providers', 'error');
+    }
+}
+
+document.getElementById('generateBtn').addEventListener('click', async () => {
+    if (!currentPostId) {
+        showNotification('Please create a post first', 'error');
+        return;
+    }
+    
+    const provider = document.getElementById('aiProvider').value;
+    if (!provider) {
+        showNotification('Please select an AI provider', 'error');
+        return;
+    }
+    
+    const generateBtn = document.getElementById('generateBtn');
+    const originalText = generateBtn.innerHTML;
+    showLoading(generateBtn);
+    
+    try {
+        const response = await fetch(`/api/v1/vinted-posts/${currentPostId}/generate`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                vinted_post_id: currentPostId,
+                ai_provider: provider,
+                custom_prompt: document.getElementById('customPrompt').value || null
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            document.getElementById('descriptionText').textContent = result.generated_description;
+            document.getElementById('generatedDescription').classList.remove('hidden');
+            showNotification('AI description generated successfully!', 'success');
+        } else {
+            showNotification(result.message || 'Failed to generate description', 'error');
+        }
+    } catch (error) {
+        showNotification('An error occurred while generating the description', 'error');
+    } finally {
+        hideLoading(generateBtn, originalText);
+    }
+});
+
+// Copy to clipboard
+document.getElementById('copyBtn').addEventListener('click', () => {
+    const description = document.getElementById('descriptionText').textContent;
+    navigator.clipboard.writeText(description).then(() => {
+        showNotification('Description copied to clipboard!', 'success');
+    }).catch(() => {
+        showNotification('Failed to copy to clipboard', 'error');
+    });
+});
+
+// Regenerate
+document.getElementById('regenerateBtn').addEventListener('click', () => {
+    document.getElementById('generateBtn').click();
+});
+</script>
+{% endblock %}
