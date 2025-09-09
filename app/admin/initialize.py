@@ -1,5 +1,3 @@
-from typing import Optional
-
 from crudadmin import CRUDAdmin
 
 from ..core.config import EnvironmentOption, settings
@@ -7,7 +5,7 @@ from ..core.db.database import async_get_db
 from .views import register_admin_views
 
 
-def create_admin_interface() -> Optional[CRUDAdmin]:
+def create_admin_interface() -> CRUDAdmin | None:
     """Create and configure the admin interface."""
     if not settings.CRUD_ADMIN_ENABLED:
         return None
@@ -41,12 +39,8 @@ def create_admin_interface() -> Optional[CRUDAdmin]:
         enforce_https=settings.ENVIRONMENT == EnvironmentOption.PRODUCTION,
         track_events=settings.CRUD_ADMIN_TRACK_EVENTS,
         track_sessions_in_db=settings.CRUD_ADMIN_TRACK_SESSIONS,
-        initial_admin={
-            "username": settings.ADMIN_USERNAME,
-            "password": settings.ADMIN_PASSWORD,
-        }
-        if settings.ADMIN_USERNAME and settings.ADMIN_PASSWORD
-        else None,
+        # Disable built-in admin user creation
+        initial_admin=None,
     )
 
     register_admin_views(admin)

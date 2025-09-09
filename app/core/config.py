@@ -97,7 +97,7 @@ class DefaultRateLimitSettings(BaseSettings):
 
 
 class CRUDAdminSettings(BaseSettings):
-    CRUD_ADMIN_ENABLED: bool = config("CRUD_ADMIN_ENABLED", default=True)
+    CRUD_ADMIN_ENABLED: bool = config("CRUD_ADMIN_ENABLED", default=False)
     CRUD_ADMIN_MOUNT_PATH: str = config("CRUD_ADMIN_MOUNT_PATH", default="/admin")
 
     CRUD_ADMIN_ALLOWED_IPS_LIST: list[str] | None = None
@@ -120,16 +120,22 @@ class CRUDAdminSettings(BaseSettings):
 class AISettings(BaseSettings):
     # OpenAI settings
     OPENAI_API_KEY: str | None = config("OPENAI_API_KEY", default=None)
-    OPENAI_MODEL: str = config("OPENAI_MODEL", default="gpt-4-vision-preview")
+    OPENAI_MODEL: str = config("OPENAI_MODEL", default="gpt-4o")
     OPENAI_MAX_TOKENS: int = config("OPENAI_MAX_TOKENS", default=1000)
     OPENAI_TEMPERATURE: float = config("OPENAI_TEMPERATURE", default=0.7)
-    
+
     # Anthropic settings
     ANTHROPIC_API_KEY: str | None = config("ANTHROPIC_API_KEY", default=None)
     ANTHROPIC_MODEL: str = config("ANTHROPIC_MODEL", default="claude-3-sonnet-20240229")
     ANTHROPIC_MAX_TOKENS: int = config("ANTHROPIC_MAX_TOKENS", default=1000)
     ANTHROPIC_TEMPERATURE: float = config("ANTHROPIC_TEMPERATURE", default=0.7)
-    
+
+    # Google AI Gemini settings
+    GOOGLE_AI_API_KEY: str | None = config("GOOGLE_AI_API_KEY", default=None)
+    GOOGLE_AI_MODEL: str = config("GOOGLE_AI_MODEL", default="gemini-1.5-pro")
+    GOOGLE_AI_MAX_TOKENS: int = config("GOOGLE_AI_MAX_TOKENS", default=1000)
+    GOOGLE_AI_TEMPERATURE: float = config("GOOGLE_AI_TEMPERATURE", default=0.7)
+
     # File upload settings
     UPLOAD_DIR: str = config("UPLOAD_DIR", default="./uploads")
     MAX_FILE_SIZE: int = config("MAX_FILE_SIZE", default=10 * 1024 * 1024)  # 10MB

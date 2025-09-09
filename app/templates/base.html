@@ -32,6 +32,15 @@
                 <div class="flex items-center space-x-4">
                     <a href="/" class="text-gray-700 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium">Create Post</a>
                     <a href="/posts" class="text-gray-700 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium">My Posts</a>
+                    <div id="authSection" class="flex items-center space-x-2">
+                        <button id="loginBtn" class="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors">
+                            Login
+                        </button>
+                        <button id="logoutBtn" class="bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-red-700 transition-colors hidden">
+                            Logout
+                        </button>
+                        <span id="userInfo" class="text-sm text-gray-600 hidden"></span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -65,6 +74,278 @@
             element.disabled = false;
             element.innerHTML = originalText;
         }
+
+        // Authentication functions
+        function getAuthToken() {
+            return localStorage.getItem('access_token');
+        }
+
+        function setAuthToken(token) {
+            localStorage.setItem('access_token', token);
+        }
+
+        function clearAuthToken() {
+            localStorage.removeItem('access_token');
+        }
+
+        function isAuthenticated() {
+            return !!getAuthToken();
+        }
+
+        function getAuthHeaders() {
+            const token = getAuthToken();
+            return token ? { 'Authorization': `Bearer ${token}` } : {};
+        }
+
+        function updateAuthUI() {
+            const loginBtn = document.getElementById('loginBtn');
+            const logoutBtn = document.getElementById('logoutBtn');
+            const userInfo = document.getElementById('userInfo');
+            
+            if (isAuthenticated()) {
+                loginBtn.classList.add('hidden');
+                logoutBtn.classList.remove('hidden');
+                userInfo.classList.remove('hidden');
+                userInfo.textContent = 'Logged in';
+            } else {
+                loginBtn.classList.remove('hidden');
+                logoutBtn.classList.add('hidden');
+                userInfo.classList.add('hidden');
+            }
+        }
+
+        async function login(username, password) {
+            try {
+                const formData = new FormData();
+                formData.append('username', username);
+                formData.append('password', password);
+
+                const response = await fetch('/api/v1/login', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    setAuthToken(data.access_token);
+                    updateAuthUI();
+                    showNotification('Login successful!', 'success');
+                    return true;
+                } else {
+                    const error = await response.json();
+                    showNotification(error.detail || 'Login failed', 'error');
+                    return false;
+                }
+            } catch (error) {
+                showNotification('An error occurred during login', 'error');
+                return false;
+            }
+        }
+
+        async function logout() {
+            try {
+                const token = getAuthToken();
+                if (token) {
+                    await fetch('/api/v1/logout', {
+                        method: 'POST',
+                        headers: getAuthHeaders()
+                    });
+                }
+            } catch (error) {
+                console.error('Logout error:', error);
+            } finally {
+                clearAuthToken();
+                updateAuthUI();
+                showNotification('Logged out successfully', 'success');
+            }
+        }
+
+        async function register(name, username, email, password) {
+            try {
+                const response = await fetch('/api/v1/user', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        name: name,
+                        username: username,
+                        email: email,
+                        password: password
+                    })
+                });
+
+                if (response.ok) {
+                    showNotification('Registration successful! Please login.', 'success');
+                    // Switch to login tab
+                    document.getElementById('loginTab').click();
+                    return false; // Don't close modal, let user login
+                } else {
+                    const error = await response.json();
+                    showNotification(error.detail || 'Registration failed', 'error');
+                    return false;
+                }
+            } catch (error) {
+                showNotification('An error occurred during registration', 'error');
+                return false;
+            }
+        }
+
+        function showLoginModal() {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50';
+            modal.innerHTML = `
+                <div class="relative top-10 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+                    <div class="mt-3">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-medium text-gray-900">Login to Vinted AutoPost</h3>
+                            <button id="closeModal" class="text-gray-400 hover:text-gray-600">
+                                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <div class="flex border-b">
+                                <button id="loginTab" class="flex-1 py-2 px-4 text-sm font-medium text-blue-600 border-b-2 border-blue-600">
+                                    Login
+                                </button>
+                                <button id="registerTab" class="flex-1 py-2 px-4 text-sm font-medium text-gray-500 hover:text-gray-700">
+                                    Register
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <form id="loginForm" class="space-y-4">
+                            <div>
+                                <label for="username" class="block text-sm font-medium text-gray-700">Username or Email</label>
+                                <input type="text" id="username" name="username" required 
+                                       class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                                <input type="password" id="password" name="password" required 
+                                       class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div class="flex justify-end space-x-3">
+                                <button type="button" id="cancelLogin" 
+                                        class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">
+                                    Cancel
+                                </button>
+                                <button type="submit" id="submitLogin" 
+                                        class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">
+                                    Login
+                                </button>
+                            </div>
+                        </form>
+                        
+                        <form id="registerForm" class="space-y-4 hidden">
+                            <div>
+                                <label for="regName" class="block text-sm font-medium text-gray-700">Full Name</label>
+                                <input type="text" id="regName" name="name" required 
+                                       class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label for="regUsername" class="block text-sm font-medium text-gray-700">Username</label>
+                                <input type="text" id="regUsername" name="username" required 
+                                       class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label for="regEmail" class="block text-sm font-medium text-gray-700">Email</label>
+                                <input type="email" id="regEmail" name="email" required 
+                                       class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label for="regPassword" class="block text-sm font-medium text-gray-700">Password</label>
+                                <input type="password" id="regPassword" name="password" required 
+                                       class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                                <p class="mt-1 text-xs text-gray-500">Minimum 8 characters with at least one number, uppercase, lowercase, or special character</p>
+                            </div>
+                            <div class="flex justify-end space-x-3">
+                                <button type="button" id="cancelRegister" 
+                                        class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">
+                                    Cancel
+                                </button>
+                                <button type="submit" id="submitRegister" 
+                                        class="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700">
+                                    Register
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+            
+            // Handle tab switching
+            document.getElementById('loginTab').addEventListener('click', () => {
+                document.getElementById('loginTab').classList.add('text-blue-600', 'border-b-2', 'border-blue-600');
+                document.getElementById('loginTab').classList.remove('text-gray-500');
+                document.getElementById('registerTab').classList.remove('text-blue-600', 'border-b-2', 'border-blue-600');
+                document.getElementById('registerTab').classList.add('text-gray-500');
+                document.getElementById('loginForm').classList.remove('hidden');
+                document.getElementById('registerForm').classList.add('hidden');
+            });
+            
+            document.getElementById('registerTab').addEventListener('click', () => {
+                document.getElementById('registerTab').classList.add('text-blue-600', 'border-b-2', 'border-blue-600');
+                document.getElementById('registerTab').classList.remove('text-gray-500');
+                document.getElementById('loginTab').classList.remove('text-blue-600', 'border-b-2', 'border-blue-600');
+                document.getElementById('loginTab').classList.add('text-gray-500');
+                document.getElementById('registerForm').classList.remove('hidden');
+                document.getElementById('loginForm').classList.add('hidden');
+            });
+            
+            // Handle form submissions
+            document.getElementById('loginForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const username = document.getElementById('username').value;
+                const password = document.getElementById('password').value;
+                
+                const success = await login(username, password);
+                if (success) {
+                    document.body.removeChild(modal);
+                }
+            });
+            
+            document.getElementById('registerForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const name = document.getElementById('regName').value;
+                const username = document.getElementById('regUsername').value;
+                const email = document.getElementById('regEmail').value;
+                const password = document.getElementById('regPassword').value;
+                
+                const success = await register(name, username, email, password);
+                if (success) {
+                    document.body.removeChild(modal);
+                }
+            });
+            
+            // Handle cancel buttons
+            document.getElementById('cancelLogin').addEventListener('click', () => {
+                document.body.removeChild(modal);
+            });
+            
+            document.getElementById('cancelRegister').addEventListener('click', () => {
+                document.body.removeChild(modal);
+            });
+            
+            // Handle close button
+            document.getElementById('closeModal').addEventListener('click', () => {
+                document.body.removeChild(modal);
+            });
+        }
+
+        // Initialize authentication UI when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            updateAuthUI();
+            
+            // Add event listeners
+            document.getElementById('loginBtn').addEventListener('click', showLoginModal);
+            document.getElementById('logoutBtn').addEventListener('click', logout);
+        });
     </script>
 </body>
 </html>

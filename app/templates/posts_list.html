@@ -50,8 +50,18 @@ async function loadPosts() {
     const loadingSpinner = document.getElementById('loadingSpinner');
     const noPosts = document.getElementById('noPosts');
     
+    // Check if user is authenticated
+    if (!isAuthenticated()) {
+        loadingSpinner.classList.add('hidden');
+        showNotification('Please login to view your posts', 'error');
+        showLoginModal();
+        return;
+    }
+    
     try {
-        const response = await fetch('/api/v1/vinted-posts/');
+        const response = await fetch('/api/v1/vinted-posts/', {
+            headers: getAuthHeaders()
+        });
         
         if (response.ok) {
             const posts = await response.json();
@@ -155,7 +165,9 @@ function escapeHtml(text) {
 
 async function viewPost(postId) {
     try {
-        const response = await fetch(`/api/v1/vinted-posts/${postId}`);
+        const response = await fetch(`/api/v1/vinted-posts/${postId}`, {
+            headers: getAuthHeaders()
+        });
         
         if (response.ok) {
             const post = await response.json();
@@ -227,7 +239,8 @@ async function deletePost(postId) {
     
     try {
         const response = await fetch(`/api/v1/vinted-posts/${postId}`, {
-            method: 'DELETE'
+            method: 'DELETE',
+            headers: getAuthHeaders()
         });
         
         if (response.ok) {

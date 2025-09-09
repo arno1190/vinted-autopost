@@ -24,7 +24,7 @@ class VintedPostCRUD:
             short_description=vinted_post_data.short_description, created_by_user_id=user_id, status="draft"
         )
         self.session.add(vinted_post)
-        await self.session.commit()
+        await self.session.commit()  # Commit to get the ID
         await self.session.refresh(vinted_post)
         return vinted_post
 
@@ -50,8 +50,11 @@ class VintedPostCRUD:
 
     async def get_all_for_user(self, user_id: int, skip: int = 0, limit: int = 100) -> List[VintedPost]:
         """Get all Vinted posts for a user with pagination"""
+        from sqlalchemy.orm import selectinload
+
         result = await self.session.execute(
             select(VintedPost)
+            .options(selectinload(VintedPost.images))
             .where(VintedPost.created_by_user_id == user_id, VintedPost.is_deleted == False)
             .order_by(VintedPost.created_at.desc())
             .offset(skip)
@@ -77,8 +80,12 @@ class VintedPostCRUD:
 
     async def get_with_images(self, vinted_post_id: int, user_id: int) -> VintedPost | None:
         """Get Vinted post with all its images"""
+        from sqlalchemy.orm import selectinload
+
         result = await self.session.execute(
-            select(VintedPost).where(
+            select(VintedPost)
+            .options(selectinload(VintedPost.images))
+            .where(
                 VintedPost.id == vinted_post_id,
                 VintedPost.created_by_user_id == user_id,
                 VintedPost.is_deleted == False,
@@ -102,7 +109,7 @@ class VintedPostImageCRUD:
             display_order=image_data.display_order,
         )
         self.session.add(image)
-        await self.session.commit()
+        await self.session.commit()  # Commit to save the image
         await self.session.refresh(image)
         return image
 

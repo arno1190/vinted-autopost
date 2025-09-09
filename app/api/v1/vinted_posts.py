@@ -4,10 +4,12 @@ from pathlib import Path
 from typing import Annotated, List
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...api.dependencies import get_current_user
 from ...core.ai_service import ai_service
 from ...core.config import settings
+from ...core.db.database import async_get_db
 from ...core.exceptions.http_exceptions import NotFoundException
 from ...crud.crud_vinted_posts import (
     VintedPostCRUD,
@@ -16,7 +18,6 @@ from ...crud.crud_vinted_posts import (
     get_vinted_post_image_crud,
 )
 from ...schemas.vinted_post import (
-    VintedPostCreate,
     VintedPostGenerateRequest,
     VintedPostGenerateResponse,
     VintedPostListResponse,
@@ -54,8 +55,7 @@ async def create_vinted_post(
     short_description: Annotated[str, Form()],
     files: Annotated[List[UploadFile], File()],
     current_user: Annotated[dict, Depends(get_current_user)],
-    vinted_post_crud: Annotated[VintedPostCRUD, Depends(get_vinted_post_crud)],
-    vinted_post_image_crud: Annotated[VintedPostImageCRUD, Depends(get_vinted_post_image_crud)],
+    db: Annotated[AsyncSession, Depends(async_get_db)],
 ) -> VintedPostResponse:
     """Create a new Vinted post with uploaded images"""
 
@@ -83,26 +83,67 @@ async def create_vinted_post(
     # Ensure upload directory exists
     upload_dir = ensure_upload_directory()
 
-    # Create Vinted post
-    vinted_post_data = VintedPostCreate(short_description=short_description)
-    vinted_post = await vinted_post_crud.create(vinted_post_data, current_user["id"])
+    # Use a different approach - create post and get ID using raw SQL
+    from sqlalchemy import text
 
-    # Save uploaded files
-    for i, file in enumerate(files):
-        file_path, file_size = await save_uploaded_file(file, upload_dir)
+    from ...models.vinted_post import VintedPost
 
-        image_data = {
-            "filename": file.filename or f"image_{i}.jpg",
-            "file_path": file_path,
-            "file_size": file_size,
-            "mime_type": file.content_type or "image/jpeg",
-            "display_order": i,
-        }
+    try:
+        # Create Vinted post using raw SQL to ensure we get the ID
+        result = await db.execute(
+            text("""
+                INSERT INTO vinted_post (short_description, created_by_user_id, status, uuid, created_at, is_deleted)
+                VALUES (:short_description, :created_by_user_id, :status, gen_random_uuid(), NOW(), false)
+                RETURNING id
+            """),
+            {"short_description": short_description, "created_by_user_id": current_user["id"], "status": "draft"},
+        )
 
-        await vinted_post_image_crud.create(vinted_post.id, image_data)
+        vinted_post_id = result.scalar()
+        if not vinted_post_id:
+            raise HTTPException(status_code=500, detail="Failed to create post")
+
+        # Save uploaded files
+        for i, file in enumerate(files):
+            file_path, file_size = await save_uploaded_file(file, upload_dir)
+
+            # Create image using raw SQL
+            await db.execute(
+                text("""
+                    INSERT INTO vinted_post_image (vinted_post_id, filename, file_path, file_size, mime_type, display_order, uuid, created_at)
+                    VALUES (:vinted_post_id, :filename, :file_path, :file_size, :mime_type, :display_order, gen_random_uuid(), NOW())
+                """),
+                {
+                    "vinted_post_id": vinted_post_id,
+                    "filename": file.filename or f"image_{i}.jpg",
+                    "file_path": file_path,
+                    "file_size": file_size,
+                    "mime_type": file.content_type or "image/jpeg",
+                    "display_order": i,
+                },
+            )
+
+        await db.commit()
+
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to create post: {str(e)}")
 
     # Get the created post with images
-    created_post = await vinted_post_crud.get_with_images(vinted_post.id, current_user["id"])
+    from sqlalchemy import select
+    from sqlalchemy.orm import selectinload
+
+    result = await db.execute(
+        select(VintedPost)
+        .options(selectinload(VintedPost.images))
+        .where(
+            VintedPost.id == vinted_post_id,
+            VintedPost.created_by_user_id == current_user["id"],
+            VintedPost.is_deleted == False,
+        )
+    )
+    created_post = result.scalar_one_or_none()
+
     if not created_post:
         raise HTTPException(status_code=500, detail="Failed to create post")
 
@@ -136,6 +177,24 @@ async def list_vinted_posts(
         result.append(post_data)
 
     return result
+
+
+@router.get("/providers", response_model=List[str])
+async def get_available_ai_providers() -> List[str]:
+    """Get list of available AI providers"""
+    return ai_service.get_available_providers()
+
+
+@router.get("/test")
+async def test_endpoint() -> dict:
+    """Test endpoint to verify authentication"""
+    return {"message": "test endpoint works", "available_providers": ai_service.get_available_providers()}
+
+
+@router.get("/test-no-auth")
+async def test_endpoint_no_auth() -> dict:
+    """Test endpoint without any authentication"""
+    return {"message": "no auth endpoint works", "available_providers": ai_service.get_available_providers()}
 
 
 @router.get("/{vinted_post_id}", response_model=VintedPostResponse)
@@ -257,12 +316,6 @@ async def generate_ai_description(
 
     except Exception as e:
         return VintedPostGenerateResponse(success=False, message=f"Failed to generate AI description: {str(e)}")
-
-
-@router.get("/providers", response_model=List[str])
-async def get_available_ai_providers() -> List[str]:
-    """Get list of available AI providers"""
-    return ai_service.get_available_providers()
 
 
 # Serve uploaded images

@@ -73,7 +73,7 @@ class VintedPostListResponse(BaseModel):
 
 class VintedPostGenerateRequest(BaseModel):
     vinted_post_id: int
-    ai_provider: str = Field(..., pattern="^(openai|anthropic)$")
+    ai_provider: str = Field(..., pattern="^(openai|anthropic|google)$")
     custom_prompt: Optional[str] = Field(None, max_length=2000)
 
 

@@ -4,7 +4,8 @@ from crudadmin import CRUDAdmin
 from crudadmin.admin_interface.model_view import PasswordTransformer
 from pydantic import BaseModel, Field
 
-from ..core.security import get_password_hash
+from ..core.db.database import async_get_db
+from ..core.security import get_password_hash, verify_password
 from ..models.post import Post
 from ..models.tier import Tier
 from ..models.user import User
@@ -21,6 +22,27 @@ class PostCreateAdmin(BaseModel):
         str | None,
         Field(pattern=r"^(https?|ftp)://[^\s/$.?#].[^\s]*$", examples=["https://www.postimageurl.com"], default=None),
     ]
+
+
+async def authenticate_admin_user(username: str, password: str) -> bool:
+    """Authenticate admin user using our existing user table."""
+    async for db in async_get_db():
+        try:
+            # Find user by username
+            user = await db.get(User, username=username)
+            if not user:
+                return False
+
+            # Check if user is superuser
+            if not user.is_superuser:
+                return False
+
+            # Verify password
+            return verify_password(password, user.hashed_password)
+        except Exception:
+            return False
+        finally:
+            await db.close()
 
 
 def register_admin_views(admin: CRUDAdmin) -> None:

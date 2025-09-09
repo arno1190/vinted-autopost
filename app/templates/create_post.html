@@ -221,6 +221,13 @@ function createImagePreview(file) {
 document.getElementById('createPostForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     
+    // Check if user is authenticated
+    if (!isAuthenticated()) {
+        showNotification('Please login to create a post', 'error');
+        showLoginModal();
+        return;
+    }
+    
     if (uploadedFiles.length === 0) {
         showNotification('Please upload at least one image', 'error');
         return;
@@ -240,6 +247,7 @@ document.getElementById('createPostForm').addEventListener('submit', async (e) =
     try {
         const response = await fetch('/api/v1/vinted-posts/', {
             method: 'POST',
+            headers: getAuthHeaders(),
             body: formData
         });
         
@@ -268,7 +276,9 @@ document.getElementById('createPostForm').addEventListener('submit', async (e) =
 // AI Generation
 async function loadAIProviders() {
     try {
-        const response = await fetch('/api/v1/vinted-posts/providers');
+        const response = await fetch('/api/v1/vinted-posts/providers', {
+            headers: getAuthHeaders()
+        });
         const providers = await response.json();
         
         const select = document.getElementById('aiProvider');
@@ -286,6 +296,12 @@ async function loadAIProviders() {
 }
 
 document.getElementById('generateBtn').addEventListener('click', async () => {
+    if (!isAuthenticated()) {
+        showNotification('Please login to generate AI descriptions', 'error');
+        showLoginModal();
+        return;
+    }
+    
     if (!currentPostId) {
         showNotification('Please create a post first', 'error');
         return;
@@ -305,7 +321,8 @@ document.getElementById('generateBtn').addEventListener('click', async () => {
         const response = await fetch(`/api/v1/vinted-posts/${currentPostId}/generate`, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json'
+                'Content-Type': 'application/json',
+                ...getAuthHeaders()
             },
             body: JSON.stringify({
                 vinted_post_id: currentPostId,
